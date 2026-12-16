@@ -102,6 +102,8 @@ An echo service MUST NOT respond to a request that is an administrative record (
 
 An echo service MUST NOT respond to a request whose source is an echo service endpoint: an ipn-scheme EID with the well-known echo service number ({{iana-considerations}}), or an EID that the echo service is configured to recognize as an echo service endpoint (for example, service number 7 where legacy echo services are deployed). Because only an echo service sources bundles from an echo service endpoint, and then only response bundles, such a request is in fact a response, typically elicited by a request whose source was forged; answering it would set two echo services exchanging responses with each other indefinitely.
 
+Unless configured otherwise, an echo service SHOULD NOT respond to a request whose request bundle's payload was protected by a Block Confidentiality Block (BCB) {{!RFC9172}}: the response would return the decrypted request under only the node's own outbound policy, and could be used to decrypt captured bundles ({{sec-bpsec}}). Where the echo service cannot tell whether the request bundle's payload was protected, the BPA can apply this rule before delivery ({{ops-policy}}).
+
 An echo service MAY also decline to respond to a request as a matter of local policy, for example to enforce access restrictions or rate limits ({{ops-policy}}).
 
 An echo service MUST NOT generate bundles other than response bundles. Other services at the node SHOULD NOT use an echo service endpoint as the source of bundles they originate.
@@ -162,7 +164,7 @@ When multiple clients run concurrently on the same node, each session must be di
 
 ### Response Authenticity
 
-A response bundle is an independently sourced bundle: its primary block is that of the echo service, and it is not cryptographically bound to the request bundle. A client therefore cannot use a Bundle Integrity Block (BIB) it placed on the request bundle to authenticate the response, because the response bundle is a new bundle and carries no extension block from the request bundle (see {{extension-blocks}}). A client that requires assurance of a response's origin relies instead on the echo service node's own BPSec {{!RFC9172}} policy applied to the response bundle, for example a BIB whose security source is the echo service node. Alternatively, because each response is identical to its request, a client can detect modified or spoofed responses by validating each response against state it retained locally when sending the request; see {{payload-format}}.
+A response bundle is an independently sourced bundle: its primary block is that of the echo service, and it is not cryptographically bound to the request bundle. A client therefore cannot use a Bundle Integrity Block (BIB) it placed on the request bundle to authenticate the response, because the response bundle is a new bundle and carries no extension block from the request bundle (see {{extension-blocks}}). A client that requires assurance of a response's origin relies instead on the echo service node's own BPSec {{!RFC9172}} policy applied to the response bundle, for example a BIB whose security source is the echo service node. Such a BIB attests to the response bundle's origin, not to its content ({{sec-bpsec}}). Alternatively, because each response is identical to its request, a client can detect modified or spoofed responses by validating each response against state it retained locally when sending the request; see {{payload-format}}.
 
 ### Fragmentation {#fragmentation}
 
@@ -174,7 +176,14 @@ An echo service is a diagnostic tool, and whether a given request should be answ
 
 ## Enabling and Restricting the Echo Service {#ops-policy}
 
-An implementation MUST provide a means for the operator to disable the echo service; to limit the responses it sends, both by restricting which requests it answers and by rate ({{rate-limiting}}); and, where the echo service propagates status-report settings onto response bundles ({{response-bundle}}), to disable that propagation. These means can be provided by the echo service itself, by the BPA through which requests are delivered to it, or by both. A request that the echo service declines to answer is consumed without a response ({{when-a-response-is-sent}}).
+An implementation MUST provide a means for the operator:
+
+- to disable the echo service;
+- to limit the responses it sends, both by restricting which requests it answers and by rate ({{rate-limiting}});
+- where the echo service propagates status-report settings onto response bundles ({{response-bundle}}), to disable that propagation; and
+- to choose whether requests whose request bundle's payload was protected by a BCB are answered ({{when-a-response-is-sent}}, {{sec-bpsec}}).
+
+These means can be provided by the echo service itself, by the BPA through which requests are delivered to it, or by both. A request that the echo service declines to answer is consumed without a response ({{when-a-response-is-sent}}).
 
 Policy can be applied at different points and at different granularities, for example:
 
@@ -261,6 +270,16 @@ In sensitive environments where this information disclosure is a concern, operat
 - Restrict echo service access to authenticated endpoints using BPSec, or discard request bundles carrying unexpected extension blocks before delivery ({{ops-policy}})
 - Disable the echo service entirely on nodes where diagnostics are not required ({{ops-policy}})
 - Deploy the echo service only on designated diagnostic nodes rather than throughout the network
+
+## Bundle Protocol Security {#sec-bpsec}
+
+An echo service returns content chosen by the requester in a bundle sourced by its own node, and the node's outbound BPSec {{!RFC9172}} policy applies to that bundle as to any other. The echo service can therefore act as an oracle: it lets any requester have a security operation that the node controls applied to content of the requester's choosing, or removed from it.
+
+Integrity:
+: Where the echo service node's policy adds a BIB to response bundles, for example so that clients can authenticate responses ({{response-authenticity}}), any requester can obtain content of its choosing carrying an integrity signature from that node. Such a BIB attests only that the echo service node sent the response bundle, from its echo service endpoint, to the requester; it does not mean that the node created, vouches for, or authorizes the content. With the default integrity scope of the security contexts in {{?RFC9173, Section 3.3.3}}, the BIB also covers the response bundle's primary block, so a verifier that checks the bundle's source EID can recognize a response bundle for what it is. The content becomes usable in another context only where a verifier accepts the BIB's security source, a node ID, as authority for content without checking the source EID, or where local policy removes the primary block from the integrity scope. Where integrity is applied to response bundles, the primary block SHOULD be included in its scope, and the keys used ought not to confer authority in any other context.
+
+Confidentiality:
+: A request bundle whose payload is protected by a BCB is decrypted by the echo service node's BPA before the request is delivered ({{request-delivery}}). The response is identical to the request, but the response bundle is subject only to the node's own outbound policy, so unless that policy applies equivalent confidentiality, the response crosses the return path in cleartext. Moreover, where local policy leaves the primary block out of a BCB's additional authenticated data (the default scope, {{?RFC9173, Section 4.3.4}}, includes it), an attacker that has captured a bundle whose payload is protected for some other service on the echo service node could change its destination to the echo service endpoint and its source to the attacker's own endpoint, and receive the decrypted payload in the response bundle. For these reasons, an echo service by default does not answer such requests ({{when-a-response-is-sent}}). A deployment that does answer them, for example to test confidentiality along a path, needs outbound policy that applies confidentiality to the response bundles at least as strong as that of the request bundles.
 
 ## Resource Exhaustion
 
