@@ -100,7 +100,13 @@ An echo service MUST NOT respond to a request whose source is the null endpoint 
 
 An echo service MUST NOT respond to a request that is an administrative record (that is, when the request bundle's "ADU is an administrative record" flag is set), to avoid reflecting status reports and the bundle loops that could result.
 
-An echo service MUST NOT respond to a request whose source is an echo service endpoint: an ipn-scheme EID with the well-known echo service number ({{iana-considerations}}), or an EID that the echo service is configured to recognize as an echo service endpoint (for example, service number 7 where legacy echo services are deployed). Because only an echo service sources bundles from an echo service endpoint, and then only response bundles, such a request is in fact a response, typically elicited by a request whose source was forged; answering it would set two echo services exchanging responses with each other indefinitely.
+An echo service MUST NOT respond to a request whose source is an echo service endpoint. For this purpose, an echo service MUST treat each of the following as an echo service endpoint:
+
+- an ipn-scheme EID with the well-known echo service number ({{iana-considerations}});
+- an EID, at any node, whose service number or demux is that of an endpoint at which the echo service is itself registered; and
+- an EID that the echo service is configured to recognize as an echo service endpoint, for example service number 7 where legacy echo services are deployed.
+
+Because only an echo service sources bundles from an echo service endpoint, and then only response bundles, such a request is in fact a response, typically elicited by a request whose source was forged; answering it would set two echo services exchanging responses with each other indefinitely. The second case stops such an exchange, without any configuration, between echo services that share a service number or demux, as echo services commonly do across the nodes of a deployment.
 
 Unless configured otherwise, an echo service SHOULD NOT respond to a request whose request bundle's payload was protected by a BCB: the response would return the decrypted request under only the node's own outbound policy, and could be used to decrypt captured bundles ({{sec-bpsec}}). Where the echo service cannot tell whether the request bundle's payload was protected, the BPA can apply this rule before delivery ({{ops-policy}}).
 
@@ -233,7 +239,11 @@ The well-known service number requested in {{iana-considerations}} is a default,
 
 ## Client Source Endpoints
 
-Ping clients need a distinct source endpoint for each concurrent session ({{session-disambiguation}}), usually for the lifetime of that session only. This document does not reserve service numbers for such transient use; a BPA that supports transient registrations can allocate them from a Private Use range of {{!RFC9758}}. Because responses can arrive long after a session has ended, it is good practice for a BPA not to reassign a recently released source endpoint to a different application promptly, and for a client to discard responses that do not match a request it sent.
+Ping clients need a distinct source endpoint for each concurrent session ({{session-disambiguation}}), usually for the lifetime of that session only. This document does not reserve service numbers for such transient use; a BPA that supports transient registrations can allocate them from a Private Use range of {{!RFC9758}}.
+
+A ping client SHOULD NOT use as its source an EID that an echo service might treat as an echo service endpoint ({{when-a-response-is-sent}}): one with the well-known echo service number, with the service number or demux of the echo service it is targeting, or with a service number that legacy echo services commonly use, such as 7. Requests from such a source go unanswered. Choosing source service numbers from the Private Use range 256 to 32767 (0x0100 to 0x7FFF) avoids the well-known number and the low Private Use range in which many legacy echo services sit, though not every legacy number; for example, 2047 ({{iana-considerations}}) lies within it.
+
+Because responses can arrive long after a session has ended, it is good practice for a BPA not to reassign a recently released source endpoint to a different application promptly, and for a client to discard responses that do not match a request it sent.
 
 # Security Considerations
 
@@ -334,7 +344,7 @@ As required by {{session-disambiguation}}, multiple concurrent clients on the sa
 
 For example, if two concurrent ping sessions on node `ipn:1.0` target `ipn:2.TBD1`, they should use distinct source endpoints such as `ipn:1.1001` and `ipn:1.1002`. The BPA then delivers each response to the correct session based on the destination of its response bundle.
 
-A ping client must not use a well-known echo service endpoint (for example, service number TBD1) as its own source endpoint. Per {{when-a-response-is-sent}}, services other than the echo service do not source bundles from an echo service endpoint, and an echo service does not answer a request so sourced.
+A ping client avoids source endpoints that an echo service would treat as echo service endpoints, such as service number TBD1 or the service number of the echo service it is targeting, because an echo service does not answer requests from them ({{when-a-response-is-sent}}, {{client-source-endpoints}}).
 
 ## Request Format {#payload-format}
 
