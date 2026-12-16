@@ -51,6 +51,8 @@ This document specifies an echo service for Bundle Protocol Version 7 {{!RFC9171
 
 The echo service is intentionally simple: it does not interpret requests and performs no special processing beyond returning each one to its originator. Defining the response bundle as a wire contract rather than an internal mechanism lets independent implementations interoperate regardless of whether the echo service is built into the Bundle Protocol Agent (BPA) or runs as an ordinary application. A standardized echo service enables diagnostic tools such as ping clients to operate across heterogeneous DTN deployments.
 
+The scope of this document is deliberately limited. Echo services are already widely deployed: they have been implemented independently and interoperate in practice, but they answer on differing service numbers and differ in detail. This document standardizes the behavior those services share, so that a client can rely on it at any node; it adds operational and security guidance for deploying an echo service; and it requests IANA registration of a well-known service number. It does not set out to design a new diagnostic protocol. Some limitations of existing echo services are therefore documented, with mitigations, rather than removed. In particular, an echo service can recognize a response only by its source, so loops between echo services cannot be ruled out entirely ({{reflection-and-amplification}}).
+
 # Conventions and Terminology
 
 {::boilerplate bcp14-tagged}
