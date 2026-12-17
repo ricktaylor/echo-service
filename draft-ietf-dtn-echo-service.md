@@ -76,7 +76,7 @@ Response:
 : The ADU that an echo service sends in reply to a request: a byte-for-byte copy of that request ({{payload-block}}).
 
 Response Bundle:
-: The new bundle, sourced by the echo service node, that carries a response as its payload; {{response-bundle}} defines its content.
+: The new bundle, sourced by the echo service's BPA, that carries a response as its payload; {{response-bundle}} defines its content.
 
 Requests and responses are the units of the echo service's behavior; request bundles and response bundles are named where the content or processing of the bundle itself matters. The source or destination of a request or response is that of the bundle that carries it.
 
@@ -84,23 +84,23 @@ Requests and responses are the units of the echo service's behavior; request bun
 
 ## Service Endpoint
 
-An echo service registers to receive requests at one or more endpoint identifiers. The well-known endpoint is ipn-scheme service number TBD1 ({{iana-considerations}}) on any node; for example, `ipn:2.TBD1` represents the echo service on node number 2. Implementations MAY also support service number 7 for backwards compatibility with existing deployments; service number 7 is in the Private Use range per {{!RFC9758}} and cannot be reserved.
+An echo service registers to receive requests at one or more endpoint identifiers. The well-known endpoint is ipn-scheme service number TBD1 ({{iana-considerations}}) on any node; for example, `ipn:977000.2.TBD1` represents the echo service on node number 2 of allocator 977000, which lies in the example range of {{!RFC9758, Section 9.1}}. Implementations MAY also support service number 7 for backwards compatibility with existing deployments; service number 7 is in the Private Use range per {{!RFC9758}} and cannot be reserved.
 
 An echo service SHOULD support the well-known endpoint, so that clients can reach it without out-of-band configuration. It MAY also support private or alternative endpoints, which clients must learn of by other means.
 
 ## Request Delivery {#request-delivery}
 
-A request bundle is received and processed by the echo service node's BPA like any other bundle destined for one of the node's endpoints: the BPA processes its extension blocks, applies local security policy, reassembles it if it arrived as fragments, and delivers the request to the echo service ({{!RFC9171, Section 5.7}}).
+A request bundle is received and processed by the echo service's local BPA like any other bundle destined for one of its endpoints: the BPA processes its extension blocks, applies local security policy, reassembles it if it arrived as fragments, and delivers the request to the echo service ({{!RFC9171, Section 5.7}}).
 
-Where the echo service is built into the BPA, or receives request bundles whole, it can perform some of this processing itself: for example, it can act for its node as the security acceptor ({{!RFC9172, Section 1.4}}) for a Block Confidentiality Block (BCB) that protects the request bundle's payload. The request it acts on is the same either way.
+Where the echo service is built into the BPA, or receives request bundles whole, it can perform some of this processing itself: for example, it can act on behalf of its BPA as the security acceptor ({{!RFC9172, Section 1.4}}) for a Block Confidentiality Block (BCB) that protects the request bundle's payload. The request it acts on is the same either way.
 
 The echo service therefore receives the request, together with delivery metadata from the request bundle ({{!RFC9171, Section 3.1}}): its source node ID and destination EID, and, as far as the BPA makes them available, its bundle processing control flags, lifetime, age, and report-to EID. The echo service uses this metadata only to decide whether to respond ({{when-a-response-is-sent}}) and to set the primary block of the response bundle ({{primary-block}}). It has no other use for the request bundle, and in particular none for its extension blocks.
 
 ## The Response Bundle {#response-bundle}
 
-When a request is delivered to an echo service, the echo service responds as specified in this section. When it responds ({{when-a-response-is-sent}}), it MUST request transmission of exactly one response bundle conforming to these rules ({{!RFC9171, Section 5.2}}), and MUST NOT emit more than one response per request.
+When an echo service receives a request, it responds as specified in this section. When it responds ({{when-a-response-is-sent}}), it MUST request transmission of exactly one response bundle conforming to these rules ({{!RFC9171, Section 5.2}}), and MUST NOT emit more than one response per request.
 
-The response bundle is a new bundle, sourced by the echo service node, whether the echo service runs as an application or is built into the BPA. It is constructed and processed under {{!RFC9171}} (and, where security is applied, {{!RFC9172}}) like any other bundle the node sources, and this document does not restate those rules. The rules in this section constrain only what the echo service supplies for that new bundle: the values of certain primary block fields, which it takes from the delivery metadata of the request ({{request-delivery}}), and its payload, which is the response.
+The response bundle is a new bundle, sourced by the echo service's BPA, whether the echo service runs as an application or is built into the BPA. It is constructed and processed under {{!RFC9171}} (and, where security is applied, {{!RFC9172}}) like any other bundle that BPA sources, and this document does not restate those rules. The rules in this section constrain only what the echo service supplies for that new bundle: the values of certain primary block fields, which it takes from the delivery metadata of the request ({{request-delivery}}), and its payload, which is the response.
 
 ### When a Response Is Sent {#when-a-response-is-sent}
 
@@ -112,11 +112,11 @@ An echo service MUST NOT respond to a request whose source is an echo service en
 
 Only an echo service sources bundles from an echo service endpoint, and then only response bundles, so a request from one is really a response, usually elicited by a request whose source was forged. Answering it would set the two echo services exchanging responses with each other indefinitely. Recognizing an echo service's own service numbers and demuxes stops such an exchange, with no configuration, between echo services that share a number, as echo services across the nodes of a deployment commonly do.
 
-Unless configured otherwise, an echo service SHOULD NOT respond to a request whose request bundle's payload was protected by a BCB: the response would return the decrypted request under only the node's own outbound policy, and could be used to decrypt captured bundles ({{sec-bpsec}}). Where the echo service cannot tell whether the request bundle's payload was protected, the BPA can apply this rule before delivery ({{ops-policy}}).
+Unless configured otherwise, an echo service SHOULD NOT respond to a request whose request bundle's payload was protected by a BCB: the response would return the decrypted request under only the BPA's own outbound policy, and could be used to decrypt captured bundles ({{sec-bpsec}}). Where the echo service cannot tell whether the request bundle's payload was protected, the BPA can apply this rule before delivery ({{ops-policy}}).
 
 An echo service MAY also decline to respond to a request as a matter of local policy, for example to enforce access restrictions or rate limits ({{ops-policy}}).
 
-An echo service MUST NOT generate bundles other than response bundles. Other services at the node SHOULD NOT use an echo service endpoint as the source of bundles they originate.
+An echo service MUST NOT generate bundles other than response bundles. Other services registered with the same BPA SHOULD NOT use an echo service endpoint as the source of bundles they originate.
 
 ### Primary Block {#primary-block}
 
@@ -126,20 +126,20 @@ Destination:
 : MUST be set to the source node ID of the request bundle.
 
 Source:
-: If the request bundle was addressed to a singleton endpoint, MUST be set to that echo service endpoint ID; where a node exposes more than one echo service endpoint (for example, both an `ipn` and a `dtn` endpoint), this is the specific endpoint to which the request bundle was addressed. If the request bundle was addressed to a non-singleton endpoint, which cannot serve as the source of a bundle, MUST be set to the responding node's well-known echo service endpoint: the ipn-scheme EID with the well-known echo service number ({{iana-considerations}}) at that node ({{ops-non-singleton}}).
+: If the request bundle was addressed to a singleton endpoint, MUST be set to that echo service endpoint ID; where the echo service is registered at more than one endpoint (for example, both an `ipn` and a `dtn` endpoint), this is the specific endpoint to which the request bundle was addressed. If the request bundle was addressed to a non-singleton endpoint, which cannot serve as the source of a bundle, MUST be set to the responding node's well-known echo service endpoint: the ipn-scheme EID with the well-known echo service number ({{iana-considerations}}) at that node ({{ops-non-singleton}}).
 
 Creation Timestamp:
-: An echo service MUST NOT reuse the request bundle's creation timestamp; the response bundle is assigned its own, as for any bundle the node sources.
+: An echo service MUST NOT reuse the request bundle's creation timestamp; the response bundle is assigned its own, as for any other bundle the BPA sources.
 
 Lifetime:
-: The response bundle SHOULD be assigned a lifetime that gives it a reasonable opportunity to reach the originator. Like any bundle the node sources, it is subject to the node's local lifetime policy, which bounds the retention cost of response bundles even when a request bundle asserts a very long lifetime. Within that bound, an echo service MAY set the response bundle's lifetime by reusing the request bundle's lifetime value, or by deriving it from the request bundle's observed transit time (its age on reception). A lifetime derived from observed transit time limits retention, but can underestimate the requirement of a return path slower than the forward path, and so benefits from a generous margin.
+: The response bundle SHOULD be assigned a lifetime that gives it a reasonable opportunity to reach the originator. Like any other bundle the BPA sources, it is subject to the BPA's local lifetime policy, which bounds the retention cost of response bundles even when a request bundle asserts a very long lifetime. Within that bound, an echo service MAY set the response bundle's lifetime by reusing the request bundle's lifetime value, or by deriving it from the request bundle's observed transit time (its age on reception). A lifetime derived from observed transit time limits retention, but can underestimate the requirement of a return path slower than the forward path, and so benefits from a generous margin.
 
 Report-To:
-: If the response bundle requests status reports, typically because the echo service mirrors the request bundle's status-report-request flags ({{flags}}), the echo service SHOULD set the response bundle's report-to EID to that of the request bundle, so that status reports for both legs of the exchange reach the same observer. Because the request bundle and response bundle are distinct bundles, each report is then attributable to its leg by the source EID of its subject bundle. Otherwise, the report-to EID is set as for any bundle the node sources.
+: If the response bundle requests status reports, typically because the echo service mirrors the request bundle's status-report-request flags ({{flags}}), the echo service SHOULD set the response bundle's report-to EID to that of the request bundle, so that status reports for both legs of the exchange reach the same observer. Because the request bundle and response bundle are distinct bundles, each report is then attributable to its leg by the source EID of its subject bundle. Otherwise, the report-to EID is set as for any other bundle the BPA sources.
 
 #### Bundle Processing Control Flags {#flags}
 
-The response bundle's bundle processing control flags are set as for any bundle the node sources, except as follows.
+The response bundle's bundle processing control flags are set as for any other bundle the BPA sources, except as follows.
 
 "ADU is an administrative record":
 : MUST NOT be set. The response is a copy of the request, which is not an administrative record ({{when-a-response-is-sent}}).
@@ -158,11 +158,11 @@ Status-report-request flags ("Request reporting of bundle reception", "Request r
 
 ### Payload Block
 
-The response, carried in the payload block of the response bundle, MUST be identical, byte for byte, to the request as delivered to the echo service ({{request-delivery}}). An echo service MUST NOT alter, truncate, reorder, or append to the request in forming the response. Only the request is guaranteed to survive the round trip, which lets a client verify round-trip integrity by comparing the response with the request it sent.
+The response, carried in the payload block of the response bundle, MUST be identical, byte for byte, to the request as the echo service received it ({{request-delivery}}). An echo service MUST NOT alter, truncate, reorder, or append to the request in forming the response. Only the request is guaranteed to survive the round trip, which lets a client verify round-trip integrity by comparing the response with the request it sent.
 
 ### Extension Blocks {#extension-blocks}
 
-The response bundle carries the extension blocks that the node's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or BPSec {{!RFC9172}} block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what is delivered to the echo service ({{request-delivery}}); none of them is carried into the response bundle.
+The response bundle carries the extension blocks that the BPA's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or BPSec {{!RFC9172}} block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what the echo service receives ({{request-delivery}}); none of them is carried into the response bundle.
 
 ## Client Considerations
 
@@ -176,7 +176,7 @@ When multiple clients run concurrently on the same node, each session must be di
 
 A response bundle is an independently sourced bundle: its primary block is that of the echo service, and it is not cryptographically bound to the request bundle. A client therefore cannot use a Bundle Integrity Block (BIB) it placed on the request bundle to authenticate the response, because the response bundle is a new bundle and carries no extension block from the request bundle (see {{extension-blocks}}).
 
-A client that requires assurance of a response's origin relies instead on the echo service node's own BPSec {{!RFC9172}} policy applied to the response bundle, for example a BIB whose security source is the echo service node. Such a BIB attests to the response bundle's origin, not to its content ({{sec-bpsec}}).
+A client that requires assurance of a response's origin relies instead on the BPSec {{!RFC9172}} policy that the echo service's BPA applies to the response bundle, for example a BIB whose security source identifies the echo service's node. Such a BIB attests to the response bundle's origin, not to its content ({{sec-bpsec}}).
 
 Alternatively, because each response is identical to its request, a client can detect modified or spoofed responses by validating each response against state it retained locally when sending the request; see {{payload-format}}.
 
@@ -186,39 +186,43 @@ Diagnostic clients SHOULD set the "bundle must not be fragmented" flag in reques
 
 # Operational Considerations {#ops}
 
-An echo service is a diagnostic tool, and whether a given request should be answered depends on the network in which it operates: the same request can be a legitimate connectivity check in one deployment and reconnaissance or a reflection attempt in another. This document therefore does not enumerate the conditions under which an echo service responds. Instead, it requires that those conditions be under the control of the node operator, and describes the considerations an operator weighs.
+An echo service is a diagnostic tool, and whether a given request should be answered depends on the network in which it operates: the same request can be a legitimate connectivity check in one deployment and reconnaissance or a reflection attempt in another. This document therefore does not enumerate the conditions under which an echo service responds. Instead, it requires that those conditions be under the control of the operator, and describes the considerations an operator weighs.
 
 ## Enabling and Restricting the Echo Service {#ops-policy}
 
 An implementation MUST provide a means for the operator to disable the echo service, and a means to limit the responses it sends, both by restricting which requests it answers and by rate ({{rate-limiting}}). It MUST also let the operator choose whether requests whose request bundle's payload was protected by a BCB are answered ({{when-a-response-is-sent}}, {{sec-bpsec}}), and, where the echo service propagates status-report settings onto response bundles ({{response-bundle}}), let the operator turn that propagation off.
 
-These means can be provided by the echo service itself, by the BPA through which requests are delivered to it, or by both. A request that the echo service declines to answer is consumed without a response ({{when-a-response-is-sent}}).
+These means can be provided by the echo service itself, by the BPA from which it receives requests, or by both. A request that the echo service declines to answer is consumed without a response ({{when-a-response-is-sent}}).
 
-Policy can be applied at different points and at different granularities. The BPA can apply it before delivery, so that unwanted requests never reach the echo service, and the BPA is also where policy can act on the extension blocks of a request bundle, for example by discarding request bundles that carry blocks of types the node does not expect.
+Policy can be applied at different points and at different granularities. The BPA can apply it before delivery, so that unwanted requests never reach the echo service, and the BPA is also where policy can act on the extension blocks of a request bundle, for example by discarding request bundles that carry blocks of types the BPA does not expect.
 
-Requests can be selected by source node ID, or by a set of source EIDs, perhaps expressed as EID patterns {{?I-D.ietf-dtn-eid-pattern}}; by whether the request bundle carries a BPSec {{!RFC9172}} integrity block whose security source the node trusts; by the node from which the request bundle was received, where the convergence layer or a Previous Node Block identifies it; or by the echo service endpoint at which the request arrived.
+Requests can be selected by source node ID, or by a set of source EIDs, perhaps expressed as EID patterns {{?I-D.ietf-dtn-eid-pattern}}; by whether the request bundle carries a BPSec {{!RFC9172}} integrity block whose security source the BPA trusts; by the node from which the request bundle was received, where the convergence layer or a Previous Node Block identifies it; or by the echo service endpoint at which the request arrived.
 
 Control over whether the echo service propagates the request bundle's report-to EID and status-report-request flags onto the response bundle matters because propagation lets a requester direct status reports from every node on the return path to an EID of its choosing.
 
-Whether and how an operator applies these limits is a deployment decision. Answering every delivered request maximizes the diagnostic value of a well-known endpoint and simplifies interoperability testing, but exposes the node to the concerns described in {{security-considerations}}. In a network whose bundle sources are not otherwise authenticated, restricting the echo service to requests whose source is authenticated or otherwise trusted is particularly effective against reflection, which relies on forged sources.
+Whether and how an operator applies these limits is a deployment decision. Answering every request received maximizes the diagnostic value of a well-known endpoint and simplifies interoperability testing, but exposes the echo service to the concerns described in {{security-considerations}}. In a network whose bundle sources are not otherwise authenticated, restricting the echo service to requests whose source is authenticated or otherwise trusted is particularly effective against reflection, which relies on forged sources.
 
 ## Rate Limiting {#rate-limiting}
 
-In this document, rate limiting means declining to respond to some requests, as described in {{ops-policy}}, rather than delaying responses: a delayed response consumes storage at the echo service node, and to the client it is indistinguishable from a slow return path. An echo service sends no indication to the requester that a response was withheld, because any such indication would itself be a bundle directed at a possibly spoofed source.
+In this document, rate limiting means declining to respond to some requests, as described in {{ops-policy}}, rather than delaying responses: a delayed response consumes storage at the echo service's BPA, and to the client it is indistinguishable from a slow return path. An echo service sends no indication to the requester that a response was withheld, because any such indication would itself be a bundle directed at a possibly spoofed source.
 
-The limit, and how it is measured, are matters of local policy. A limit applied per source node ID bounds the traffic the echo service can direct at any one destination; a limit applied per previous node bounds the load any one neighbor can impose. Where the BPA, rather than the echo service, discards request bundles before delivery, it deletes them as specified in {{!RFC9171, Section 5.10}}; any deletion status report it generates (for example, with reason code "Traffic pared") is subject to the node's status-reporting policy and raises the same reflection concern.
+The limit, and how it is measured, are matters of local policy. A limit applied per source node ID bounds the traffic the echo service can direct at any one destination; a limit applied per previous node bounds the load any one neighbor can impose. Where the BPA, rather than the echo service, discards request bundles before delivery, it deletes them as specified in {{!RFC9171, Section 5.10}}; any deletion status report it generates (for example, with reason code "Traffic pared") is subject to the BPA's status-reporting policy and raises the same reflection concern.
 
 ## Missing and Multiple Responses {#ops-missing}
 
 Because an echo service sends nothing when it declines a request, a client that receives fewer responses than it sent requests cannot tell, from the responses alone, whether a request or response was lost or expired in transit, whether a request was declined by policy or rate limiting, or whether no echo service is present at all. Loss figures reported by ping clients ({{ping-clients}}) therefore count unanswered requests, whatever the cause, not only path loss.
 
-Status reports can narrow the ambiguity where they are available: a delivery report for a request bundle with no corresponding response indicates that the request reached the echo service node, and that the response was then declined or lost on the return path.
+Status reports can narrow the ambiguity where they are available: a delivery report for a request bundle with no corresponding response indicates that the request was delivered to the echo service, and that the response was then declined or lost on the return path.
 
-Conversely, a client can receive more than one response to a single request, and the extra responses can arise in two quite different ways. Where a request is addressed to a non-singleton endpoint, each member that answers sends its own response in its own response bundle, with its own source and creation timestamp ({{ops-non-singleton}}). These are different bundles, so duplicate suppression on the return path does not remove them, and their sources identify the responders.
+Conversely, a client can receive more than one response to a single request, and the extra responses can arise in three quite different ways. Where a request is addressed to a non-singleton endpoint, each member that answers sends its own response in its own response bundle, with its own source and creation timestamp ({{ops-non-singleton}}). These are different bundles, so duplicate suppression on the return path does not remove them, and their sources identify the responders.
 
-The network can also replicate a single response bundle on the return path, producing copies that share its source node ID and creation timestamp, which the client's BPA might or might not suppress.
+Routing can also replicate the request bundle on the forward path. {{!RFC9171}} does not require a BPA to suppress duplicate bundles, so the echo service can receive more than one copy. Each copy it receives is a request in its own right, and gets its own response bundle: from the same source, but with its own creation timestamp.
 
-Either way, every response is identical to its request, so a client matches responses to requests by content ({{payload-format}}). A ping client typically takes the round-trip time from the first response to arrive, counts the request as answered once, and reports any further responses separately. A client that can see the source node ID and creation timestamp of each response bundle can also tell distinct response bundles apart from copies of the same one.
+Finally, the network can replicate a single response bundle on the return path, producing copies that share its source node ID and creation timestamp, which the client's BPA might or might not suppress.
+
+In every case, each response is identical to its request, so a client matches responses to requests by content ({{payload-format}}). A ping client typically takes the round-trip time from the first response to arrive, counts the request as answered once, and reports any further responses separately.
+
+A client that can see the source node ID and creation timestamp of each response bundle can also tell the three cases apart. Responses from different sources come from different members of a non-singleton endpoint. Responses from the same source with different creation timestamps show that the request bundle was duplicated on the forward path, and copies with the same source and creation timestamp show that a response bundle was duplicated on the return path. This makes an echo service a simple way to detect duplication along a path.
 
 ## Non-Singleton Endpoints {#ops-non-singleton}
 
@@ -258,7 +262,7 @@ This section discusses security issues relevant to the echo service and potentia
 
 Like any echo or reflection service, an echo service can be abused to direct traffic at a victim. Because the source of a bundle is not authenticated by default, an attacker can send requests whose source is set to a victim's endpoint, causing the echo service to send responses to that victim. The echo service thereby launders the attacker's traffic and conceals its origin.
 
-The volume amplification factor of the responses themselves is close to one: each response is identical to its request, and the requirement to emit at most one response per request (see {{response-bundle}}) prevents count amplification. The principal risk is therefore reflection toward, and concentration of traffic on, a chosen victim rather than bandwidth amplification. Operators can reduce this risk by rate-limiting responses, particularly to or from previously unseen endpoints ({{rate-limiting}}); by restricting responses to authenticated or otherwise trusted requesters, for example using Bundle Protocol Security {{!RFC9172}} ({{ops-policy}}); and by watching for unusual traffic patterns that might indicate abuse.
+The volume amplification factor of the responses themselves is close to one: each response is identical to its request, and the requirement to emit at most one response per request (see {{response-bundle}}) prevents count amplification. Where routing replicates a request bundle and the echo service receives several copies, each copy is answered ({{ops-missing}}), but the extra responses only match the duplication that the network itself performed. The principal risk is therefore reflection toward, and concentration of traffic on, a chosen victim rather than bandwidth amplification. Operators can reduce this risk by rate-limiting responses, particularly to or from previously unseen endpoints ({{rate-limiting}}); by restricting responses to authenticated or otherwise trusted requesters, for example using Bundle Protocol Security {{!RFC9172}} ({{ops-policy}}); and by watching for unusual traffic patterns that might indicate abuse.
 
 An echo service that propagates the request bundle's report-to EID and status-report-request flags onto the response bundle ({{response-bundle}}) extends this reflection surface to the status reports generated for the response bundle. A single response bundle can elicit a report from every node on the return path, sent to a report-to EID of the requester's choosing. This is the general hazard of status reporting that {{!RFC9171, Section 8}} describes, and the reason status reporting is disabled by default; it applies to any bundle that requests reports, not only to response bundles. The same mitigations apply, and an operator can also disable propagation ({{ops-policy}}).
 
@@ -272,9 +276,9 @@ Unlike other reflection, though, a single forged request is enough: nothing in t
 
 As a backstop, an echo service does not answer a request whose source it recognizes as an echo service endpoint ({{when-a-response-is-sent}}). This costs a comparison and catches the common cases, such as echo services that share a service number, but it cannot catch them all: two echo services that do not recognize each other's endpoints, for example an echo service that follows this document and a legacy one that does not apply the rule, can still be set exchanging responses.
 
-Configuring echo services to recognize the service numbers that other echo services in the deployment use, including legacy ones, narrows the gap ({{ops-endpoint-config}}), and rate limiting at either node bounds what remains ({{rate-limiting}}).
+Configuring echo services to recognize the service numbers that other echo services in the deployment use, including legacy ones, narrows the gap ({{ops-endpoint-config}}), and rate limiting at either end bounds what remains ({{rate-limiting}}).
 
-Because an echo service originates nothing but responses, a bundle whose source is an echo service endpoint is, unless a node is misconfigured, a response bundle. A receiver can use this to recognize reflected traffic: a bundle from an echo service endpoint that does not correspond to a request the destination application sent, for example one delivered to an application that is not a ping client, indicates that the destination's endpoint has been forged as the source of requests elsewhere.
+Because an echo service originates nothing but responses, a bundle whose source is an echo service endpoint is, unless an application is misconfigured, a response bundle. A receiver can use this to recognize reflected traffic: a bundle from an echo service endpoint that does not correspond to a request the destination application sent, for example one received by an application that is not a ping client, indicates that the destination's endpoint has been forged as the source of requests elsewhere.
 
 An application or BPA MAY discard such bundles, and a BPA MAY apply rate limits or other policy to bundles whose source is a well-known echo service endpoint.
 
@@ -294,19 +298,19 @@ In sensitive environments where this disclosure is a concern, operators can rest
 
 ## Bundle Protocol Security {#sec-bpsec}
 
-An echo service returns content chosen by the requester in a bundle sourced by its own node, and the node's outbound BPSec {{!RFC9172}} policy applies to that bundle as to any other. The echo service can therefore act as an oracle: it lets any requester have a security operation that the node controls applied to content of the requester's choosing, or removed from it.
+An echo service returns content chosen by the requester in a bundle sourced by its own BPA, and that BPA's outbound BPSec {{!RFC9172}} policy applies to that bundle as to any other. The echo service can therefore act as an oracle: it lets any requester have a security operation that the BPA controls applied to content of the requester's choosing, or removed from it.
 
-The first case concerns integrity. Where the echo service node's policy adds a BIB to response bundles, for example so that clients can authenticate responses ({{response-authenticity}}), any requester can obtain content of its choosing carrying an integrity signature from that node. Such a BIB attests only that the echo service node sent the response bundle, from its echo service endpoint, to the requester; it does not mean that the node created, vouches for, or authorizes the content.
+The first case concerns integrity. Where the BPA's policy adds a BIB to response bundles, for example so that clients can authenticate responses ({{response-authenticity}}), any requester can obtain content of its choosing carrying an integrity signature from the echo service's node. Such a BIB attests only that the echo service sent the response bundle, from its echo service endpoint, to the requester; it does not mean that the signer created, vouches for, or authorizes the content.
 
 With the default integrity scope of the security contexts in {{?RFC9173, Section 3.3.3}}, the BIB also covers the response bundle's primary block, so a verifier that checks the bundle's source EID can recognize a response bundle for what it is. The content becomes usable in another context only where a verifier accepts the BIB's security source, a node ID, as authority for content without checking the source EID, or where local policy removes the primary block from the integrity scope.
 
 Where integrity is applied to response bundles, the primary block SHOULD be included in its scope, and the keys used ought not to confer authority in any other context.
 
-The second concerns confidentiality. A request bundle whose payload is protected by a BCB is decrypted at the echo service node, which as the bundle's destination is the security acceptor for it ({{!RFC9172, Section 1.4}}): by the BPA before the request is delivered, or by an echo service that receives the request bundle whole ({{request-delivery}}).
+The second concerns confidentiality. A request bundle whose payload is protected by a BCB is decrypted at its destination, which is the security acceptor for it ({{!RFC9172, Section 1.4}}): by the BPA before the echo service receives the request, or by an echo service that receives the request bundle whole ({{request-delivery}}).
 
-If the payload cannot be decrypted, for example because the node holds no suitable key, the request bundle is discarded ({{!RFC9172, Section 5.1.1}}) and no response is sent. Otherwise, the response is identical to the decrypted request, but the response bundle is subject only to the node's own outbound policy, so unless that policy applies equivalent confidentiality, the response crosses the return path in cleartext.
+If the payload cannot be decrypted, for example because no suitable key is available, the request bundle is discarded ({{!RFC9172, Section 5.1.1}}) and no response is sent. Otherwise, the response is identical to the decrypted request, but the response bundle is subject only to the BPA's own outbound policy, so unless that policy applies equivalent confidentiality, the response crosses the return path in cleartext.
 
-Moreover, where local policy leaves the primary block out of a BCB's additional authenticated data (the default scope, {{?RFC9173, Section 4.3.4}}, includes it), an attacker that has captured a bundle whose payload is protected for some other service on the echo service node could change its destination to the echo service endpoint and its source to the attacker's own endpoint, and receive the decrypted payload in the response bundle.
+Moreover, where local policy leaves the primary block out of a BCB's additional authenticated data (the default scope, {{?RFC9173, Section 4.3.4}}, includes it), an attacker that has captured a bundle whose payload is protected for some other service registered with the same BPA could change its destination to the echo service endpoint and its source to the attacker's own endpoint, and receive the decrypted payload in the response bundle.
 
 For these reasons, an echo service by default does not answer such requests ({{when-a-response-is-sent}}). A deployment that does answer them, for example to test confidentiality along a path, needs outbound policy that applies confidentiality to the response bundles at least as strong as that of the request bundles.
 
@@ -353,7 +357,7 @@ The client should maintain a map from sequence number to sent timestamp. It shou
 
 As required by {{session-disambiguation}}, multiple concurrent clients on the same node use distinct source endpoint identifiers.
 
-For example, if two concurrent ping sessions on node `ipn:1.0` target `ipn:2.TBD1`, they should use distinct source endpoints such as `ipn:1.1001` and `ipn:1.1002`. The BPA then delivers each response to the correct session based on the destination of its response bundle.
+For example, if two concurrent ping sessions on node `ipn:977000.1.0` target `ipn:977000.2.TBD1`, they should use distinct source endpoints such as `ipn:977000.1.1001` and `ipn:977000.1.1002`. The BPA then delivers each response to the correct session based on the destination of its response bundle.
 
 A ping client avoids source endpoints that an echo service would treat as echo service endpoints, such as service number TBD1 or the service number of the echo service it is targeting, because an echo service does not answer requests from them ({{when-a-response-is-sent}}, {{client-source-endpoints}}).
 
@@ -365,7 +369,7 @@ A client need only place a sequence number in each request, so that it can match
 
 Alongside the sequence number, a client should include a value that it does not reuse across sessions and that an off-path attacker cannot predict, such as a random nonce. This lets the client reject responses belonging to an earlier session that used the same source endpoint, and responses forged by an attacker able to guess sequence numbers; see also {{ops-missing}}.
 
-Because the whole request returns unchanged, a client can match and validate responses with no agreed wire format and without relying on Bundle Protocol Security in the network. Authenticating the responder itself is a separate matter, addressed by the echo service node's own BPSec policy on the response bundle ({{response-authenticity}}).
+Because the whole request returns unchanged, a client can match and validate responses with no agreed wire format and without relying on Bundle Protocol Security in the network. Authenticating the responder itself is a separate matter, addressed by the BPSec policy that the echo service's BPA applies to the response bundle ({{response-authenticity}}).
 
 A client may also pad the request with additional bytes to reach a chosen request bundle size, for example to probe the largest bundle a path will carry ({{size-probing}}).
 
@@ -385,11 +389,11 @@ Status reports on the request bundle can still aid diagnosis. For example, a "Fo
 
 ## Path Probing {#path-probing}
 
-A response confirms more than reachability: it shows that the request bundle, as the client constructed it, was carried to the echo service node and that a response bundle came back. By varying how it constructs request bundles, a ping client can use this to test how a path treats particular bundles before an application relies on them. This section describes two such probes: varying the extension blocks on request bundles, and varying their size.
+A response confirms more than reachability: it shows that the request bundle, as the client constructed it, was delivered to the echo service and that a response bundle came back. By varying how it constructs request bundles, a ping client can use this to test how a path treats particular bundles before an application relies on them. This section describes two such probes: varying the extension blocks on request bundles, and varying their size.
 
 ### Extension Block Probing {#block-probing}
 
-A request bundle is an ordinary bundle sourced by the client's node, so the client can attach extension blocks to it, and set their block processing control flags ({{!RFC9171, Section 4.2.4}}), as for any bundle it sources. A response then shows that a request bundle carrying those blocks was received, processed, and forwarded by every node on the forward path, and delivered at the echo service node. A client can use this to test, for example, whether the nodes on a path support a new extension block type, or accept a BPSec {{!RFC9172}} block with a particular security context.
+A request bundle is an ordinary bundle sourced by the client's BPA, so the client can attach extension blocks to it, and set their block processing control flags ({{!RFC9171, Section 4.2.4}}), as for any bundle it sources. A response then shows that a request bundle carrying those blocks was received, processed, and forwarded by every node on the forward path, and delivered to the echo service. A client can use this to test, for example, whether the nodes on a path support a new extension block type, or accept a BPSec {{!RFC9172}} block with a particular security context.
 
 The block attached can be of a type whose support is under test, or of a type that no node on the path is expected to process, such as one from the private and experimental range ({{!RFC9171, Section 4.3.2}}), in which case it serves purely as a signal.
 
@@ -399,13 +403,13 @@ What happens next depends on the block's other flags. If neither "Delete bundle 
 
 If "Discard block if it can't be processed" is set, the first node that cannot process the block reports and removes it, and the request bundle continues without it; that single report shows where support for the block ends, and the response is unaffected.
 
-If "Delete bundle if block can't be processed" is set, the first such node reports and deletes the request bundle, so no response returns. A response therefore shows that every node on the forward path, including the echo service node, processed the block, even where status reporting is disabled.
+If "Delete bundle if block can't be processed" is set, the first such node reports and deletes the request bundle, so no response returns. A response therefore shows that every node on the forward path, up to and including the one that delivered it to the echo service, processed the block, even where status reporting is disabled.
 
 A Hop Count Block ({{!RFC9171, Section 4.4.3}}) can be used in a similar way to bound how far a request bundle travels: a request bundle whose hop count exceeds its hop limit is deleted for the reason "Hop limit exceeded", and a deletion status report, where requested and generated, identifies the node at which this happened.
 
 Such probes test only the forward path. The response bundle is a new bundle that carries none of the request bundle's extension blocks ({{extension-blocks}}), so the return path is not tested; testing it needs a request sent in the opposite direction.
 
-A request can also go unanswered for reasons unrelated to the block under test ({{ops-missing}}), including policy at the echo service node that discards request bundles carrying unexpected extension blocks ({{ops-policy}}). A missing response is therefore best interpreted against a control: a request bundle without the block under test, sent along the same path at about the same time. A response to the control but not to the probe points to the block; no response to either says nothing about it. Status reports add detail where they are available, but are often disabled ({{status-reports}}).
+A request can also go unanswered for reasons unrelated to the block under test ({{ops-missing}}), including policy at the echo service's BPA that discards request bundles carrying unexpected extension blocks ({{ops-policy}}). A missing response is therefore best interpreted against a control: a request bundle without the block under test, sent along the same path at about the same time. A response to the control but not to the probe points to the block; no response to either says nothing about it. Status reports add detail where they are available, but are often disabled ({{status-reports}}).
 
 Attaching extension blocks to a request bundle depends on the interface that the client's BPA offers to applications. A client that can only submit ADUs for transmission might be unable to do so, so this kind of probing is better suited to diagnostic tools with lower-level access to their BPA.
 
@@ -417,9 +421,9 @@ This resembles packetization layer path MTU discovery {{?RFC8899}} rather than I
 
 The limit is not a fixed property of the path. It depends on convergence-layer limits, such as the TCPCL Transfer MRU {{?RFC9174}}, and on the volume of upcoming contacts and the storage available at each node ({{!RFC9171, Section 5.8}}), so it can change over time.
 
-The client also controls only the size of the request bundle as it leaves its own node. Nodes on the path can add extension blocks, and the response bundle carries the echo service node's own primary block and extension blocks ({{extension-blocks}}), so it can be larger or smaller than the request bundle, and a result is accurate only to within the size of those blocks.
+The client also controls only the size of the request bundle as it leaves its own node. Nodes on the path can add extension blocks, and the response bundle carries its own primary block and whatever extension blocks the echo service's BPA adds ({{extension-blocks}}), so it can be larger or smaller than the request bundle, and a result is accurate only to within the size of those blocks.
 
-An echo service node can also limit the size of request it accepts ({{resource-exhaustion}}), which caps the size that can be probed, and a missing response cannot by itself be told apart from loss or rate limiting ({{ops-missing}}). Interleaving small control requests helps to separate a size limit from other causes, and a delivery status report for a large request bundle, where one is available, shows that the forward path carried it and so places the limit on the return path.
+An echo service or its BPA can also limit the size of request it accepts ({{resource-exhaustion}}), which caps the size that can be probed, and a missing response cannot by itself be told apart from loss or rate limiting ({{ops-missing}}). Interleaving small control requests helps to separate a size limit from other causes, and a delivery status report for a large request bundle, where one is available, shows that the forward path carried it and so places the limit on the return path.
 
 ## Statistics
 
@@ -435,7 +439,7 @@ These statistics provide a quick assessment of network health and help identify 
 Example output format following ICMP ping conventions:
 
 ~~~ text
---- ipn:2.TBD1 ping statistics ---
+--- ipn:977000.2.TBD1 ping statistics ---
 5 requests transmitted, 4 received, 20% loss
 rtt min/avg/max/stddev = 1.234/2.567/4.891/1.203 s
 ~~~
