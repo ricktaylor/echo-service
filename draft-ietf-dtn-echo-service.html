@@ -1226,7 +1226,7 @@ svg {
                 <p id="section-toc.1-1.5.2.2.1"><a href="#section-5.2" class="auto internal xref">5.2</a>.  <a href="#name-information-disclosure" class="internal xref">Information Disclosure</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.3">
-                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-bundle-protocol-security" class="internal xref">Bundle Protocol Security</a></p>
+                <p id="section-toc.1-1.5.2.3.1"><a href="#section-5.3" class="auto internal xref">5.3</a>.  <a href="#name-interaction-with-bpsec" class="internal xref">Interaction with BPSec</a></p>
 </li>
               <li class="compact toc ulBare ulEmpty" id="section-toc.1-1.5.2.4">
                 <p id="section-toc.1-1.5.2.4.1"><a href="#section-5.4" class="auto internal xref">5.4</a>.  <a href="#name-resource-exhaustion" class="internal xref">Resource Exhaustion</a></p>
@@ -1471,7 +1471,7 @@ appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶<
           <h4 id="name-extension-blocks">
 <a href="#section-3.3.4" class="section-number selfRef">3.3.4. </a><a href="#name-extension-blocks" class="section-name selfRef">Extension Blocks</a>
           </h4>
-<p id="section-3.3.4-1">The response bundle carries the extension blocks that the BPA's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or BPSec <span>[<a href="#RFC9172" class="cite xref">RFC9172</a>]</span> block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what the echo service receives (<a href="#request-delivery" class="auto internal xref">Section 3.2</a>); none of them is carried into the response bundle.<a href="#section-3.3.4-1" class="pilcrow">¶</a></p>
+<p id="section-3.3.4-1">The response bundle carries the extension blocks that the BPA's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or Bundle Protocol Security (BPSec) <span>[<a href="#RFC9172" class="cite xref">RFC9172</a>]</span> block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what the echo service receives (<a href="#request-delivery" class="auto internal xref">Section 3.2</a>); none of them is carried into the response bundle.<a href="#section-3.3.4-1" class="pilcrow">¶</a></p>
 </section>
 </div>
 </section>
@@ -1628,8 +1628,8 @@ appear in all capitals, as shown here.<a href="#section-2-1" class="pilcrow">¶<
 </div>
 <div id="sec-bpsec">
 <section id="section-5.3">
-        <h3 id="name-bundle-protocol-security">
-<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-bundle-protocol-security" class="section-name selfRef">Bundle Protocol Security</a>
+        <h3 id="name-interaction-with-bpsec">
+<a href="#section-5.3" class="section-number selfRef">5.3. </a><a href="#name-interaction-with-bpsec" class="section-name selfRef">Interaction with BPSec</a>
         </h3>
 <p id="section-5.3-1">An echo service returns content chosen by the requester in a bundle sourced by its own BPA, and that BPA's outbound BPSec <span>[<a href="#RFC9172" class="cite xref">RFC9172</a>]</span> policy applies to that bundle as to any other. The echo service can therefore act as an oracle: it lets any requester have a security operation that the BPA controls applied to content of the requester's choosing, or removed from it.<a href="#section-5.3-1" class="pilcrow">¶</a></p>
 <p id="section-5.3-2">The first case concerns integrity. Where the BPA's policy adds a BIB to response bundles, for example so that clients can authenticate responses (<a href="#response-authenticity" class="auto internal xref">Section 3.4.2</a>), any requester can obtain content of its choosing carrying an integrity signature from the echo service's node. Such a BIB attests only that the echo service sent the response bundle, from its echo service endpoint, to the requester; it does not mean that the signer created, vouches for, or authorizes the content.<a href="#section-5.3-2" class="pilcrow">¶</a></p>
