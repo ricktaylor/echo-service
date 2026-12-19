@@ -39,23 +39,21 @@ informative:
 
 --- abstract
 
-This document specifies an echo service for Bundle Protocol Version 7 (BPv7) networks. An echo service receives bundles at a well-known endpoint and replies to each with a response bundle that returns the payload to the originator. This enables round-trip time measurement and end-to-end connectivity verification in Delay-Tolerant Networks. This document requests IANA allocation of a well-known IPN service number for the echo service.
+An echo service receives bundles at a well-known endpoint and replies with a response bundle that returns the payload to the originator, letting operators verify end-to-end connectivity and measure round-trip time in Bundle Protocol Version 7 (BPv7) networks. Echo services are already widely deployed, but existing implementations differ in detail and answer on different service numbers. This document specifies the behavior they share, gives operational and security guidance for deploying an echo service, offers guidance for the ping clients that use it, and requests IANA registration of a well-known ipn service number.
 
 --- middle
 
 # Introduction
 
-Delay-Tolerant Networks (DTNs) present unique challenges for network diagnostics. Unlike traditional IP networks where ICMP Echo (ping) provides immediate feedback, DTN bundles might traverse store-and-forward paths with significant delays. Nevertheless, the ability to verify end-to-end connectivity and measure round-trip time remains essential for network operators.
+Delay-Tolerant Networks (DTNs) present unique challenges for network diagnostics. Unlike traditional IP networks, where ICMP Echo (ping) {{?RFC792}} provides immediate feedback, DTN bundles might traverse store-and-forward paths with significant delays. Nevertheless, the ability to verify end-to-end connectivity and measure round-trip time remains essential for network operators.
 
-This document specifies an echo service for Bundle Protocol Version 7 {{!RFC9171}}. An echo service receives bundles at a well-known endpoint and replies to each with a single response bundle that returns the payload to the originator.
+Echo services meet that need in Bundle Protocol Version 7 {{!RFC9171}} networks today. They have been implemented independently and interoperate in practice, but they answer on differing service numbers and differ in detail, so a diagnostic tool cannot rely on finding the same behavior at a given endpoint.
 
-The echo service is intentionally simple: it does not interpret requests and performs no special processing beyond returning each one to its originator. Defining the response bundle as a wire contract rather than an internal mechanism lets independent implementations interoperate regardless of whether the echo service is built into the Bundle Protocol Agent (BPA) or runs as an ordinary application. A standardized echo service enables diagnostic tools such as ping clients to operate across heterogeneous DTN deployments.
+This document specifies the behavior that those echo services share. An echo service receives bundles at a well-known endpoint and replies to each with a single response bundle that returns the payload to the originator, unless the rules in {{when-a-response-is-sent}} or local policy say otherwise. Since such a service answers anyone who can reach it, the document also covers how to operate one and how to keep it from being misused. It requests IANA registration of a well-known service number, so that diagnostic tools such as ping clients can expect to find the same service, behaving the same way, on any node.
 
-The scope of this document is deliberately limited. Echo services are already widely deployed: they have been implemented independently and interoperate in practice, but they answer on differing service numbers and differ in detail.
+The echo service is intentionally simple: it does not interpret requests and performs no special processing beyond returning each one to its originator. Defining the response bundle as a wire contract rather than an internal mechanism lets independent implementations interoperate regardless of whether the echo service is built into the Bundle Protocol Agent (BPA) or runs as an ordinary application.
 
-This document standardizes the behavior those services share, so that a client can rely on it at any node; it adds operational and security guidance for deploying an echo service; and it requests IANA registration of a well-known service number. It does not set out to design a new diagnostic protocol.
-
-Some limitations of existing echo services are therefore documented, with mitigations, rather than removed. In particular, an echo service can recognize a response only by its source, so loops between echo services cannot be ruled out entirely ({{reflection-and-amplification}}).
+This document does not set out to design a new diagnostic protocol. Some limitations of existing echo services are therefore documented, with mitigations, rather than removed. In particular, an echo service can recognize a response only by its source, so loops between echo services cannot be ruled out entirely ({{reflection-and-amplification}}).
 
 # Conventions and Terminology
 
@@ -84,9 +82,9 @@ Requests and responses are the units of the echo service's behavior; request bun
 
 ## Service Endpoint
 
-An echo service registers to receive requests at one or more endpoint identifiers. The well-known endpoint is ipn-scheme service number TBD1 ({{iana-considerations}}) on any node; for example, `ipn:977000.2.TBD1` represents the echo service on node number 2 of allocator 977000, which lies in the example range of {{!RFC9758, Section 9.1}}. Implementations MAY also support service number 7 for backwards compatibility with existing deployments; service number 7 is in the Private Use range per {{!RFC9758}} and cannot be reserved.
+An echo service registers to receive requests at one or more endpoint identifiers. The well-known endpoint is ipn-scheme service number TBD1 ({{iana-considerations}}) on any node; for example, `ipn:977000.2.TBD1` represents the echo service on node number 2 of allocator 977000.
 
-An echo service SHOULD support the well-known endpoint, so that clients can reach it without out-of-band configuration. It MAY also support private or alternative endpoints, which clients must learn of by other means.
+An implementation MUST support registering the echo service at the well-known endpoint, where its node has an ipn-scheme node ID, and SHOULD register it there by default, so that clients can reach it without out-of-band configuration. It MAY also support private or alternative endpoints, which clients must learn of by other means.
 
 ## Request Delivery {#request-delivery}
 
@@ -95,6 +93,8 @@ A request bundle is received and processed by the echo service's local BPA like 
 Where the echo service is built into the BPA, or receives request bundles whole, it can perform some of this processing itself: for example, it can act on behalf of its BPA as the security acceptor ({{!RFC9172, Section 1.4}}) for a Block Confidentiality Block (BCB) that protects the request bundle's payload. The request it acts on is the same either way.
 
 The echo service therefore receives the request, together with delivery metadata from the request bundle ({{!RFC9171, Section 3.1}}): its source node ID and destination EID, and, as far as the BPA makes them available, its bundle processing control flags, lifetime, age, and report-to EID. The echo service uses this metadata only to decide whether to respond ({{when-a-response-is-sent}}) and to set the primary block of the response bundle ({{primary-block}}). It has no other use for the request bundle, and in particular none for its extension blocks.
+
+To apply the rules in {{when-a-response-is-sent}}, the echo service needs at least the request bundle's source node ID and destination EID, and whether the request is an administrative record. Where the BPA does not make the last of these available to the echo service, the BPA applies that check itself, and does not deliver an administrative record to an echo service endpoint.
 
 ## The Response Bundle {#response-bundle}
 
@@ -116,7 +116,7 @@ Unless configured otherwise, an echo service SHOULD NOT respond to a request who
 
 An echo service MAY also decline to respond to a request as a matter of local policy, for example to enforce access restrictions or rate limits ({{ops-policy}}).
 
-An echo service MUST NOT generate bundles other than response bundles. Other services registered with the same BPA SHOULD NOT use an echo service endpoint as the source of bundles they originate.
+An echo service MUST NOT generate bundles other than response bundles. Other services registered with the same BPA MUST NOT use an echo service endpoint as the source of bundles they originate.
 
 ### Primary Block {#primary-block}
 
@@ -170,7 +170,7 @@ While this specification focuses primarily on the echo service, certain requirem
 
 ### Session Disambiguation {#session-disambiguation}
 
-When multiple clients run concurrently on the same node, each session must be distinguishable so that responses are delivered to the correct client. Multiple concurrent clients on the same node MUST use distinct source endpoint identifiers. Per {{!RFC9171}}, each application instance registers with a unique endpoint ID, and the combination of source and destination provides session disambiguation at the bundle layer without requiring any session identifier in the request.
+When multiple clients run concurrently on the same node, each session must be distinguishable so that responses are delivered to the correct client. Multiple concurrent clients on the same node MUST use distinct source endpoint identifiers. Registration is a node's membership in an endpoint, and how applications share registrations is an implementation matter ({{!RFC9171, Section 3.3}}). Giving each concurrent client its own source endpoint lets the BPA deliver each response, by its destination, to the right client, without any session identifier in the request.
 
 ### Response Authenticity
 
@@ -178,7 +178,7 @@ A response bundle is an independently sourced bundle: its primary block is that 
 
 A client that requires assurance of a response's origin relies instead on the BPSec {{!RFC9172}} policy that the echo service's BPA applies to the response bundle, for example a BIB whose security source identifies the echo service's node. Such a BIB attests to the response bundle's origin, not to its content ({{sec-bpsec}}).
 
-Alternatively, because each response is identical to its request, a client can detect modified or spoofed responses by validating each response against state it retained locally when sending the request; see {{payload-format}}.
+Alternatively, because each response is identical to its request, a client can detect modified responses, and responses forged by an attacker that has not seen the request, by validating each response against state it retained locally when sending the request; see {{payload-format}}.
 
 ### Fragmentation {#fragmentation}
 
@@ -240,7 +240,7 @@ A client that addresses a non-singleton endpoint should therefore expect zero, o
 
 The well-known service number requested in {{iana-considerations}} is a default, not a requirement: as {{!RFC9758, Section 5.6}} describes, it lets a client sensibly assume where the service is operating unless configuration says otherwise. Existing deployments answer echo requests on a variety of service numbers.
 
-Implementations SHOULD therefore allow the operator to configure the endpoints at which the echo service is registered, and ping clients SHOULD allow the target endpoint to be specified in full.
+Implementations SHOULD therefore allow the operator to configure the endpoints at which the echo service is registered, for example service number 7 where legacy echo services are deployed, and ping clients SHOULD allow the target endpoint to be specified in full.
 
 For the same reason, implementations SHOULD allow the operator to configure additional EIDs that the echo service treats as echo service endpoints ({{when-a-response-is-sent}}), such as the service numbers of legacy echo services in the deployment; this limits loops between echo services that would not otherwise recognize each other ({{reflection-and-amplification}}).
 
@@ -264,7 +264,7 @@ Like any echo or reflection service, an echo service can be abused to direct tra
 
 The volume amplification factor of the responses themselves is close to one: each response is identical to its request, and the requirement to emit at most one response per request (see {{response-bundle}}) prevents count amplification. Where routing replicates a request bundle and the echo service receives several copies, each copy is answered ({{ops-missing}}), but the extra responses only match the duplication that the network itself performed. The principal risk is therefore reflection toward, and concentration of traffic on, a chosen victim rather than bandwidth amplification. Operators can reduce this risk by rate-limiting responses, particularly to or from previously unseen endpoints ({{rate-limiting}}); by restricting responses to authenticated or otherwise trusted requesters, for example using Bundle Protocol Security {{!RFC9172}} ({{ops-policy}}); and by watching for unusual traffic patterns that might indicate abuse.
 
-An echo service that propagates the request bundle's report-to EID and status-report-request flags onto the response bundle ({{response-bundle}}) extends this reflection surface to the status reports generated for the response bundle. A single response bundle can elicit a report from every node on the return path, sent to a report-to EID of the requester's choosing. This is the general hazard of status reporting that {{!RFC9171, Section 8}} describes, and the reason status reporting is disabled by default; it applies to any bundle that requests reports, not only to response bundles. The same mitigations apply, and an operator can also disable propagation ({{ops-policy}}).
+An echo service that propagates the request bundle's report-to EID and status-report-request flags onto the response bundle ({{response-bundle}}) extends this reflection surface to the status reports generated for the response bundle. A single response bundle can elicit a report from every node on the return path, sent to a report-to EID of the requester's choosing. This is the general hazard of status reporting that {{!RFC9171, Section 8}} describes, and the reason {{!RFC9171, Section 5.1}} requires status reporting to be disabled by default; it applies to any bundle that requests reports, not only to response bundles. The same mitigations apply, and an operator can also disable propagation ({{ops-policy}}).
 
 Registering an echo service in a non-singleton endpoint reintroduces count amplification, since every member that receives a request answers it; see {{ops-non-singleton}}.
 
@@ -290,7 +290,7 @@ Echo responses inherently confirm the existence and reachability of the echo ser
 
 Extension blocks on request bundles can also reveal how nodes on the forward path process bundles, and so which block types they support, how they apply security policy, and potentially which implementations they run ({{block-probing}}).
 
-Most of this comes from status reports rather than from the echo service: a block that no node processes, marked "Transmit status report if block can't be processed", elicits a report from every node that receives it where status reporting is enabled, sent to a report-to EID of the requester's choosing. The same is true of a bundle sent to any destination, and the exposure is limited in the same way, by disabling status reporting as {{!RFC9171, Section 8}} recommends by default, or by filtering bundles at the edge of the network.
+Most of this comes from status reports rather than from the echo service: a block that no node processes, marked "Transmit status report if block can't be processed", elicits a report from every node that receives it where status reporting is enabled, sent to a report-to EID of the requester's choosing. The same is true of a bundle sent to any destination, and the exposure is limited in the same way, by leaving status reporting disabled, as {{!RFC9171, Section 5.1}} requires by default, or by filtering bundles at the edge of the network.
 
 The echo service adds only whether a response returns, and none of the request bundle's extension blocks are carried into the response bundle ({{extension-blocks}}), so the return path is not exposed. Such probing is also a legitimate diagnostic, which this document does not prohibit.
 
@@ -349,7 +349,7 @@ Accurate round-trip time (RTT) measurement is the primary purpose of most ping i
 RTT = response_receive_time - request_sent_times[sequence_number]
 ~~~
 
-This approach requires no clock synchronization between nodes, keeps working even if a response is corrupted, and keeps serialization out of the timing path.
+This approach requires no clock synchronization between nodes, needs only the sequence number to survive the round trip, and keeps serialization out of the timing path.
 
 The client should maintain a map from sequence number to sent timestamp. It should populate the map when each request is transmitted and consult it when each response arrives. Entries should be removed after a configurable timeout to prevent unbounded memory growth.
 
@@ -405,7 +405,7 @@ If "Discard block if it can't be processed" is set, the first node that cannot p
 
 If "Delete bundle if block can't be processed" is set, the first such node reports and deletes the request bundle, so no response returns. A response therefore shows that every node on the forward path, up to and including the one that delivered it to the echo service, processed the block, even where status reporting is disabled.
 
-A Hop Count Block ({{!RFC9171, Section 4.4.3}}) can be used in a similar way to bound how far a request bundle travels: a request bundle whose hop count exceeds its hop limit is deleted for the reason "Hop limit exceeded", and a deletion status report, where requested and generated, identifies the node at which this happened.
+A Hop Count Block ({{!RFC9171, Section 4.4.3}}) can be used in a similar way to bound how far a request bundle travels: a request bundle whose hop count exceeds its hop limit is normally deleted for the reason "Hop limit exceeded" ({{!RFC9171, Section 4.4.3}} recommends this but does not require it), and a deletion status report, where requested and generated, identifies the node at which this happened.
 
 Such probes test only the forward path. The response bundle is a new bundle that carries none of the request bundle's extension blocks ({{extension-blocks}}), so the return path is not tested; testing it needs a request sent in the opposite direction.
 
