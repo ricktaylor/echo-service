@@ -162,7 +162,7 @@ The response, carried in the payload block of the response bundle, MUST be ident
 
 ### Extension Blocks {#extension-blocks}
 
-The response bundle carries the extension blocks that the BPA's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or BPSec {{!RFC9172}} block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what the echo service receives ({{request-delivery}}); none of them is carried into the response bundle.
+The response bundle carries the extension blocks that the BPA's normal outbound bundle processing and local security policy add to any bundle it sources — for example a Bundle Age Block, Hop Count Block, Previous Node Block, or Bundle Protocol Security (BPSec) {{!RFC9172}} block — and no others. The extension blocks of the request bundle are processed by the BPA on reception and are not part of what the echo service receives ({{request-delivery}}); none of them is carried into the response bundle.
 
 ## Client Considerations
 
@@ -296,7 +296,7 @@ The echo service adds only whether a response returns, and none of the request b
 
 In sensitive environments where this disclosure is a concern, operators can restrict access to the echo service to authenticated requesters using BPSec, or discard request bundles that carry unexpected extension blocks before they are delivered ({{ops-policy}}). They can also disable the echo service on nodes where diagnostics are not needed ({{ops-policy}}), or deploy it only on designated diagnostic nodes rather than throughout the network.
 
-## Bundle Protocol Security {#sec-bpsec}
+## Interaction with BPSec {#sec-bpsec}
 
 An echo service returns content chosen by the requester in a bundle sourced by its own BPA, and that BPA's outbound BPSec {{!RFC9172}} policy applies to that bundle as to any other. The echo service can therefore act as an oracle: it lets any requester have a security operation that the BPA controls applied to content of the requester's choosing, or removed from it.
 
